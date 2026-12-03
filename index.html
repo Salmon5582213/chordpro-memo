@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChordPro コード譜エディタ</title>
+    <style>
+      /* 全体のレイアウト設定 */
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family:
+          "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans",
+          Meiryo, sans-serif;
+        margin: 0;
+        padding: 20px;
+        background-color: #f4f5f7;
+        color: #333;
+      }
+      header {
+        margin-bottom: 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      h1 {
+        font-size: 1.4rem;
+        margin: 0;
+      }
+      .controls button {
+        padding: 8px 16px;
+        font-size: 0.9rem;
+        cursor: pointer;
+        background-color: #2563eb;
+        color: white;
+        border: none;
+        border-radius: 4px;
+      }
+      .controls button:hover {
+        background-color: #1d4ed8;
+      }
+
+      /* 画面を左右（入力とプレビュー）に分割するコンテナ */
+      .container {
+        display: flex;
+        gap: 20px;
+        height: calc(100vh - 100px);
+      }
+      .panel {
+        flex: 1;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .panel-header {
+        background: #e5e7eb;
+        padding: 10px 15px;
+        font-weight: bold;
+        font-size: 0.9rem;
+      }
+
+      /* 左側：テキスト入力エリア */
+      textarea {
+        flex: 1;
+        width: 100%;
+        border: none;
+        padding: 15px;
+        font-family: monospace;
+        font-size: 1rem;
+        line-height: 1.6;
+        resize: none;
+        outline: none;
+      }
+
+      /* 右側：コード譜プレビューエリア */
+      #preview {
+        flex: 1;
+        padding: 25px;
+        overflow-y: auto;
+        line-height: 1.4;
+      }
+
+      /* ChordProのメタデータ（タイトル・アーティスト）表示用 */
+      .song-title {
+        font-size: 1.6rem;
+        font-weight: bold;
+        margin: 0 0 5px 0;
+      }
+      .song-artist {
+        font-size: 1rem;
+        color: #666;
+        margin: 0 0 25px 0;
+      }
+
+      /* 1行分の歌詞＋コードのまとまり */
+      .chord-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        margin-bottom: 16px;
+        min-height: 2.4em; /* 空行の高さを確保 */
+      }
+
+      /* 「コード」と「歌詞の断片」を縦に並べる1ブロック */
+      .chord-segment {
+        display: inline-flex;
+        flex-direction: column;
+        margin-right: 2px;
+      }
+      .chord {
+        font-weight: bold;
+        color: #d97706; /* コードが見やすいようにオレンジ系に */
+        font-size: 0.95rem;
+        min-height: 1.3em; /* コードがない部分でも高さを揃える */
+        padding-right: 6px;
+      }
+      .lyric {
+        font-size: 1.05rem;
+        white-space: pre; /* スペースをそのまま表示する */
+        min-height: 1.4em;
+      }
+
+      /* スマホなどの狭い画面では縦並びに切り替える */
+      @media (max-width: 768px) {
+        .container {
+          flex-direction: column;
+          height: auto;
+        }
+        textarea,
+        #preview {
+          min-height: 300px;
+        }
+      }
+
+      /* 印刷時のスタイル（入力欄やボタンを隠してコード譜だけ印刷する） */
+      @media print {
+        body {
+          background: white;
+          padding: 0;
+        }
+        header,
+        .editor-panel {
+          display: none;
+        }
+        .container {
+          display: block;
+          height: auto;
+        }
+        .panel {
+          box-shadow: none;
+        }
+        #preview {
+          padding: 0;
+          overflow: visible;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>ChordPro 簡易コード譜メーカー</h1>
+      <div class="controls">
+        <button onclick="window.print()">コード譜を印刷 / PDF保存</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <!-- 左側：入力パネル -->
+      <div class="panel editor-panel">
+        <div class="panel-header">ChordPro 入力</div>
+        <textarea id="editor" placeholder="ここにChordPro形式で入力...">
+{title: サンプルソング}
+{artist: 耳コピ練習用}
+
+[C]朝目が覚[G]めたら [Am]窓を開け[Em]て
+[F]新しい[C]風を [Dm7]吸い込もう[G]
+
+[C]ララ[G]ラ [Am]歌い[F]ながら
+[C]今日という[G]日を [C]始めよう</textarea
+        >
+      </div>
+
+      <!-- 右側：プレビューパネル -->
+      <div class="panel">
+        <div class="panel-header">プレビュー（コード譜）</div>
+        <div id="preview"></div>
+      </div>
+    </div>
+
+    <script>
+      // HTMLの要素を取得
+      const editor = document.getElementById("editor");
+      const preview = document.getElementById("preview");
+
+      // ChordProのテキストをHTMLに変換する関数
+      function renderChordPro() {
+        const text = editor.value;
+        // 1行ずつ配列に分割する
+        const lines = text.split("\n");
+
+        // プレビューエリアを一度空にする
+        preview.innerHTML = "";
+
+        lines.forEach((line) => {
+          const trimmedLine = line.trim();
+
+          // 1. {title: 曲名} の処理
+          if (trimmedLine.startsWith("{title:") && trimmedLine.endsWith("}")) {
+            const title = trimmedLine.slice(7, -1).trim();
+            const h2 = document.createElement("h2");
+            h2.className = "song-title";
+            h2.textContent = title;
+            preview.appendChild(h2);
+            return;
+          }
+
+          // 2. {artist: アーティスト名} の処理
+          if (trimmedLine.startsWith("{artist:") && trimmedLine.endsWith("}")) {
+            const artist = trimmedLine.slice(8, -1).trim();
+            const p = document.createElement("p");
+            p.className = "song-artist";
+            p.textContent = artist;
+            preview.appendChild(p);
+            return;
+          }
+
+          // 3. 通常の歌詞とコードの行の処理
+          const lineDiv = document.createElement("div");
+          lineDiv.className = "chord-line";
+
+          // 正規表現で「[コード]」を区切り文字として分割する
+          // 例: "[C]朝目が覚[G]めたら" -> ["", "[C]", "朝目が覚", "[G]", "めたら"]
+          const parts = line.split(/(\[[^\]]+\])/g);
+
+          let currentChord = "";
+
+          parts.forEach((part) => {
+            if (part.startsWith("[") && part.endsWith("]")) {
+              // [C] のようなコード部分なら、カッコを外して一時保存
+              currentChord = part.slice(1, -1);
+            } else if (part !== "" || currentChord !== "") {
+              // 歌詞部分（またはコードの直後）なら、1つのブロックとして画面に追加
+              const segment = document.createElement("div");
+              segment.className = "chord-segment";
+
+              const chordSpan = document.createElement("span");
+              chordSpan.className = "chord";
+              chordSpan.textContent = currentChord;
+
+              const lyricSpan = document.createElement("span");
+              lyricSpan.className = "lyric";
+              lyricSpan.textContent = part;
+
+              segment.appendChild(chordSpan);
+              segment.appendChild(lyricSpan);
+              lineDiv.appendChild(segment);
+
+              // コードを配置し終えたらリセット
+              currentChord = "";
+            }
+          });
+
+          preview.appendChild(lineDiv);
+        });
+      }
+
+      // テキストエリアに入力があるたびにリアルタイムで変換を実行
+      editor.addEventListener("input", renderChordPro);
+
+      // ページを開いた直後にも最初のサンプルを描画する
+      renderChordPro();
+    </script>
+  </body>
+</html>
