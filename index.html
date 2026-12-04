@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ChordPro コード譜エディタ</title>
     <style>
-      /* 全体のレイアウト設定 */
       * {
         box-sizing: border-box;
       }
@@ -30,8 +29,8 @@
         font-size: 1.4rem;
         margin: 0;
       }
-      .controls button {
-        padding: 8px 16px;
+      button {
+        padding: 6px 12px;
         font-size: 0.9rem;
         cursor: pointer;
         background-color: #2563eb;
@@ -39,11 +38,16 @@
         border: none;
         border-radius: 4px;
       }
-      .controls button:hover {
+      button:hover {
         background-color: #1d4ed8;
       }
+      button.sub {
+        background: #6b7280;
+      }
+      button.sub:hover {
+        background: #4b5563;
+      }
 
-      /* 画面を左右（入力とプレビュー）に分割するコンテナ */
       .container {
         display: flex;
         gap: 20px;
@@ -65,7 +69,31 @@
         font-size: 0.9rem;
       }
 
-      /* 左側：テキスト入力エリア */
+      /* 移調・表記コントロール */
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 14px;
+        padding: 8px 15px;
+        background: #f9fafb;
+        border-bottom: 1px solid #e5e7eb;
+        font-size: 0.85rem;
+      }
+      .toolbar .group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .toolbar label {
+        cursor: pointer;
+      }
+      #shiftLabel {
+        min-width: 3.2em;
+        text-align: center;
+        font-weight: bold;
+      }
+
       textarea {
         flex: 1;
         width: 100%;
@@ -77,8 +105,6 @@
         resize: none;
         outline: none;
       }
-
-      /* 右側：コード譜プレビューエリア */
       #preview {
         flex: 1;
         padding: 25px;
@@ -86,28 +112,71 @@
         line-height: 1.4;
       }
 
-      /* ChordProのメタデータ（タイトル・アーティスト）表示用 */
+      /* メタ情報 */
       .song-title {
         font-size: 1.6rem;
         font-weight: bold;
-        margin: 0 0 5px 0;
+        margin: 0 0 4px 0;
       }
-      .song-artist {
-        font-size: 1rem;
-        color: #666;
-        margin: 0 0 25px 0;
+      .song-subtitle {
+        font-size: 0.9rem;
+        color: #555;
+        margin: 0 0 4px 0;
+      }
+      .key-line {
+        font-weight: bold;
+        margin: 8px 0;
+      }
+      .key-line small {
+        font-weight: normal;
+        color: #777;
       }
 
-      /* 1行分の歌詞＋コードのまとまり */
+      /* コメント系 {c} {ci} {cb} */
+      .comment {
+        margin: 6px 0;
+        padding: 3px 8px;
+        background: #eef0f3;
+        display: inline-block;
+        font-size: 0.9rem;
+        border-radius: 3px;
+      }
+      .comment-wrap {
+        display: block;
+      }
+      .comment.italic {
+        font-style: italic;
+        background: #f3f4f6;
+      }
+      .comment.box {
+        background: transparent;
+        border: 1px solid #555;
+      }
+
+      /* コーラス・タブ */
+      .chorus {
+        border-left: 4px solid #cbd5e1;
+        padding-left: 12px;
+        margin: 4px 0;
+      }
+      .tab {
+        font-family: monospace;
+        white-space: pre;
+        margin: 8px 0;
+        font-size: 0.95rem;
+      }
+      .page-break {
+        break-after: page;
+        height: 0;
+      }
+
       .chord-line {
         display: flex;
         flex-wrap: wrap;
         align-items: flex-end;
         margin-bottom: 16px;
-        min-height: 2.4em; /* 空行の高さを確保 */
+        min-height: 2.4em;
       }
-
-      /* 「コード」と「歌詞の断片」を縦に並べる1ブロック */
       .chord-segment {
         display: inline-flex;
         flex-direction: column;
@@ -115,18 +184,17 @@
       }
       .chord {
         font-weight: bold;
-        color: #d97706; /* コードが見やすいようにオレンジ系に */
+        color: #d97706;
         font-size: 0.95rem;
-        min-height: 1.3em; /* コードがない部分でも高さを揃える */
+        min-height: 1.3em;
         padding-right: 6px;
       }
       .lyric {
         font-size: 1.05rem;
-        white-space: pre; /* スペースをそのまま表示する */
+        white-space: pre;
         min-height: 1.4em;
       }
 
-      /* スマホなどの狭い画面では縦並びに切り替える */
       @media (max-width: 768px) {
         .container {
           flex-direction: column;
@@ -137,15 +205,15 @@
           min-height: 300px;
         }
       }
-
-      /* 印刷時のスタイル（入力欄やボタンを隠してコード譜だけ印刷する） */
       @media print {
         body {
           background: white;
           padding: 0;
         }
         header,
-        .editor-panel {
+        .editor-panel,
+        .panel-header,
+        .toolbar {
           display: none;
         }
         .container {
@@ -171,109 +239,298 @@
     </header>
 
     <div class="container">
-      <!-- 左側：入力パネル -->
       <div class="panel editor-panel">
         <div class="panel-header">ChordPro 入力</div>
         <textarea id="editor" placeholder="ここにChordPro形式で入力...">
-{title: サンプルソング}
-{artist: 耳コピ練習用}
+{title:サンプルソング}
+{subtitle:歌：耳コピ練習用　作詞：てすと　作曲：てすと}
+{c:BPM=134　　4/4拍子}
+{c:簡単コード：移調-2(Capo：2)}
+{key:C}
+{ci:Pf Only　→　Key & Str & R.Cym In}
 
 [C]朝目が覚[G]めたら [Am]窓を開け[Em]て
-[F]新しい[C]風を [Dm7]吸い込もう[G]
+[F]新しい[C]風を [Dm7]吸い込もう[G/B]
 
+{soc}
 [C]ララ[G]ラ [Am]歌い[F]ながら
-[C]今日という[G]日を [C]始めよう</textarea
+[C]今日という[G]日を [C]始めよう
+{eoc}</textarea
         >
       </div>
 
-      <!-- 右側：プレビューパネル -->
       <div class="panel">
         <div class="panel-header">プレビュー（コード譜）</div>
+        <div class="toolbar">
+          <div class="group">
+            移調
+            <button class="sub" id="down">−1</button>
+            <span id="shiftLabel">0</span>
+            <button class="sub" id="up">+1</button>
+            <button class="sub" id="reset">元に戻す</button>
+          </div>
+          <div class="group">
+            表記
+            <label><input type="radio" name="acc" value="sharp" /> #</label>
+            <label
+              ><input type="radio" name="acc" value="auto" checked />
+              指定なし</label
+            >
+            <label><input type="radio" name="acc" value="flat" /> ♭</label>
+          </div>
+        </div>
         <div id="preview"></div>
       </div>
     </div>
 
     <script>
-      // HTMLの要素を取得
       const editor = document.getElementById("editor");
       const preview = document.getElementById("preview");
+      const shiftLabel = document.getElementById("shiftLabel");
+      let shift = 0; // 移調の半音数
 
-      // ChordProのテキストをHTMLに変換する関数
+      const SHARP = [
+        "C",
+        "C#",
+        "D",
+        "D#",
+        "E",
+        "F",
+        "F#",
+        "G",
+        "G#",
+        "A",
+        "A#",
+        "B",
+      ];
+      const FLAT = [
+        "C",
+        "Db",
+        "D",
+        "Eb",
+        "E",
+        "F",
+        "Gb",
+        "G",
+        "Ab",
+        "A",
+        "Bb",
+        "B",
+      ];
+      const BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+      const FLAT_MAJOR = [5, 10, 3, 8, 1]; // F Bb Eb Ab Db
+      const FLAT_MINOR = [2, 7, 0, 5, 10, 3]; // Dm Gm Cm Fm Bbm Ebm
+
+      function noteIndex(n) {
+        let i = BASE[n[0]];
+        if (n[1] === "#" || n[1] === "♯") i += 1;
+        if (n[1] === "b" || n[1] === "♭") i -= 1;
+        return (i + 12) % 12;
+      }
+
+      // 「[ルート][種類](/[ベース])」に分解して移調する
+      const CHORD_RE = /^([A-G][#b♭♯]?)([^\/]*)(?:\/([A-G][#b♭♯]?))?$/;
+
+      function transposeNote(n, useFlat, keepOriginal) {
+        if (keepOriginal) return n;
+        const i = (noteIndex(n) + shift + 120) % 12;
+        return (useFlat ? FLAT : SHARP)[i];
+      }
+
+      function transposeChord(ch, ctx) {
+        const m = ch.match(CHORD_RE);
+        if (!m) return ch; // N.C. など
+        const keep = ctx.mode === "auto" && shift === 0;
+        const root = transposeNote(m[1], ctx.useFlat, keep);
+        const bass = m[3] ? "/" + transposeNote(m[3], ctx.useFlat, keep) : "";
+        return root + m[2] + bass;
+      }
+
+      // 表記方針を決める（#／♭／指定なし）
+      function makeContext(text) {
+        const mode = document.querySelector('input[name="acc"]:checked').value;
+        if (mode === "sharp") return { mode, useFlat: false };
+        if (mode === "flat") return { mode, useFlat: true };
+
+        // 指定なし：キー指定があれば移調後のキーで、なければ元譜の表記で判断
+        const km = text.match(/\{\s*key\s*:\s*([^}]+?)\s*\}/i);
+        if (km) {
+          const m = km[1].match(/^([A-G][#b♭♯]?)(m|min)?/);
+          if (m) {
+            const idx = (noteIndex(m[1]) + shift + 120) % 12;
+            return {
+              mode,
+              useFlat: (m[2] ? FLAT_MINOR : FLAT_MAJOR).includes(idx),
+            };
+          }
+        }
+        const chords = text.match(/\[[^\]]+\]/g) || [];
+        const hasFlat = chords.some(
+          (c) => /^\[[A-G][b♭]/.test(c) || /\/[A-G][b♭]/.test(c),
+        );
+        const hasSharp = chords.some(
+          (c) => /^\[[A-G][#♯]/.test(c) || /\/[A-G][#♯]/.test(c),
+        );
+        return { mode, useFlat: hasFlat && !hasSharp };
+      }
+
+      function el(tag, cls, text) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        return e;
+      }
+
       function renderChordPro() {
         const text = editor.value;
-        // 1行ずつ配列に分割する
+        const ctx = makeContext(text);
         const lines = text.split("\n");
-
-        // プレビューエリアを一度空にする
         preview.innerHTML = "";
+        shiftLabel.textContent = (shift > 0 ? "+" : "") + shift;
 
-        lines.forEach((line) => {
-          const trimmedLine = line.trim();
+        let target = preview; // 現在の出力先（コーラス中は内側）
+        let inTab = false;
+        let tabBuf = [];
 
-          // 1. {title: 曲名} の処理
-          if (trimmedLine.startsWith("{title:") && trimmedLine.endsWith("}")) {
-            const title = trimmedLine.slice(7, -1).trim();
-            const h2 = document.createElement("h2");
-            h2.className = "song-title";
-            h2.textContent = title;
-            preview.appendChild(h2);
+        lines.forEach((raw) => {
+          const line = raw.replace(/\r$/, "");
+          const t = line.trim();
+
+          // タブ譜ブロック
+          if (inTab) {
+            if (/^\{\s*(eot|end_of_tab)\s*\}$/i.test(t)) {
+              target.appendChild(el("div", "tab", tabBuf.join("\n")));
+              tabBuf = [];
+              inTab = false;
+            } else tabBuf.push(line);
             return;
           }
 
-          // 2. {artist: アーティスト名} の処理
-          if (trimmedLine.startsWith("{artist:") && trimmedLine.endsWith("}")) {
-            const artist = trimmedLine.slice(8, -1).trim();
-            const p = document.createElement("p");
-            p.className = "song-artist";
-            p.textContent = artist;
-            preview.appendChild(p);
+          if (t.startsWith("#")) return; // ChordProのコメント行
+
+          // ディレクティブ {名前: 値}
+          const dm = t.match(/^\{\s*([a-zA-Z_]+)\s*(?::\s*(.*?))?\s*\}$/);
+          if (dm) {
+            const name = dm[1].toLowerCase();
+            const val = dm[2] || "";
+            switch (name) {
+              case "title":
+              case "t":
+                target.appendChild(el("h2", "song-title", val));
+                break;
+              case "subtitle":
+              case "st":
+                target.appendChild(el("p", "song-subtitle", val));
+                break;
+              case "artist":
+              case "composer":
+              case "lyricist":
+              case "album":
+                target.appendChild(el("p", "song-subtitle", val));
+                break;
+              case "comment":
+              case "c":
+              case "comment_italic":
+              case "ci":
+              case "comment_box":
+              case "cb": {
+                const kind =
+                  name === "ci" || name === "comment_italic"
+                    ? "italic"
+                    : name === "cb" || name === "comment_box"
+                      ? "box"
+                      : "";
+                const wrap = el("div", "comment-wrap");
+                wrap.appendChild(el("span", "comment " + kind, val));
+                target.appendChild(wrap);
+                break;
+              }
+              case "key": {
+                const d = el("div", "key-line");
+                const m = val.match(/^([A-G][#b♭♯]?)(.*)$/);
+                if (m) {
+                  const k = transposeChord(val, ctx);
+                  d.textContent = "Key: " + k;
+                  if (shift !== 0)
+                    d.appendChild(el("small", "", "　（原曲 " + val + "）"));
+                } else d.textContent = "Key: " + val;
+                target.appendChild(d);
+                break;
+              }
+              case "capo":
+                target.appendChild(el("div", "key-line", "Capo: " + val));
+                break;
+              case "soc":
+              case "start_of_chorus": {
+                const c = el("div", "chorus");
+                preview.appendChild(c);
+                target = c;
+                break;
+              }
+              case "eoc":
+              case "end_of_chorus":
+                target = preview;
+                break;
+              case "sot":
+              case "start_of_tab":
+                inTab = true;
+                tabBuf = [];
+                break;
+              case "np":
+              case "new_page":
+              case "npp":
+              case "new_physical_page":
+                target.appendChild(el("div", "page-break"));
+                break;
+              default:
+                break; // 未対応の指示は無視
+            }
             return;
           }
 
-          // 3. 通常の歌詞とコードの行の処理
-          const lineDiv = document.createElement("div");
-          lineDiv.className = "chord-line";
-
-          // 正規表現で「[コード]」を区切り文字として分割する
-          // 例: "[C]朝目が覚[G]めたら" -> ["", "[C]", "朝目が覚", "[G]", "めたら"]
+          // 歌詞＋コード行
+          const lineDiv = el("div", "chord-line");
           const parts = line.split(/(\[[^\]]+\])/g);
-
           let currentChord = "";
-
           parts.forEach((part) => {
             if (part.startsWith("[") && part.endsWith("]")) {
-              // [C] のようなコード部分なら、カッコを外して一時保存
-              currentChord = part.slice(1, -1);
+              currentChord = transposeChord(part.slice(1, -1), ctx);
             } else if (part !== "" || currentChord !== "") {
-              // 歌詞部分（またはコードの直後）なら、1つのブロックとして画面に追加
-              const segment = document.createElement("div");
-              segment.className = "chord-segment";
-
-              const chordSpan = document.createElement("span");
-              chordSpan.className = "chord";
-              chordSpan.textContent = currentChord;
-
-              const lyricSpan = document.createElement("span");
-              lyricSpan.className = "lyric";
-              lyricSpan.textContent = part;
-
-              segment.appendChild(chordSpan);
-              segment.appendChild(lyricSpan);
-              lineDiv.appendChild(segment);
-
-              // コードを配置し終えたらリセット
+              const seg = el("div", "chord-segment");
+              seg.appendChild(el("span", "chord", currentChord));
+              seg.appendChild(el("span", "lyric", part));
+              lineDiv.appendChild(seg);
               currentChord = "";
             }
           });
-
-          preview.appendChild(lineDiv);
+          target.appendChild(lineDiv);
         });
+
+        if (inTab) target.appendChild(el("div", "tab", tabBuf.join("\n")));
       }
 
-      // テキストエリアに入力があるたびにリアルタイムで変換を実行
-      editor.addEventListener("input", renderChordPro);
+      document.getElementById("up").onclick = () => {
+        shift += 1;
+        wrap();
+      };
+      document.getElementById("down").onclick = () => {
+        shift -= 1;
+        wrap();
+      };
+      document.getElementById("reset").onclick = () => {
+        shift = 0;
+        renderChordPro();
+      };
+      function wrap() {
+        if (shift > 6) shift -= 12;
+        if (shift < -6) shift += 12;
+        renderChordPro();
+      }
 
-      // ページを開いた直後にも最初のサンプルを描画する
+      editor.addEventListener("input", renderChordPro);
+      document
+        .querySelectorAll('input[name="acc"]')
+        .forEach((r) => r.addEventListener("change", renderChordPro));
       renderChordPro();
     </script>
   </body>
