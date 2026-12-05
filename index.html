@@ -47,7 +47,10 @@
       button.sub:hover {
         background: #4b5563;
       }
-
+      .controls {
+        display: flex;
+        gap: 8px;
+      }
       .container {
         display: flex;
         gap: 20px;
@@ -275,6 +278,7 @@
     <header>
       <h1>ChordPro 簡易コード譜メーカー</h1>
       <div class="controls">
+        <button class="sub" id="clearBtn">入力をクリア</button>
         <button onclick="window.print()">コード譜を印刷 / PDF保存</button>
       </div>
     </header>
@@ -575,6 +579,13 @@
       }
 
       editor.addEventListener("input", renderChordPro);
+      document.getElementById("clearBtn").addEventListener("click", () => {
+        if (confirm("入力中のコード譜をすべて消します。よろしいですか？")) {
+          editor.value = "";
+          renderChordPro();
+          editor.focus();
+        }
+      });
       document.getElementById("twoCol").addEventListener("change", (e) => {
         preview.classList.toggle("two-col", e.target.checked);
       });
