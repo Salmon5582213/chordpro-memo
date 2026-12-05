@@ -273,6 +273,7 @@
         margin: 10mm;
       }
     </style>
+    <style id="printFooterStyle"></style>
   </head>
   <body>
     <header>
@@ -431,6 +432,21 @@
         return e;
       }
 
+      function updatePrintFooter() {
+        const text = editor.value;
+        const get = (re) => {
+          const m = text.match(re);
+          return m ? m[1].trim() : "";
+        };
+        const title = get(/\{\s*(?:title|t)\s*:\s*([^}]*)\}/i);
+        let artist = get(/\{\s*artist\s*:\s*([^}]*)\}/i);
+        if (!artist) artist = get(/\{\s*(?:subtitle|st)\s*:\s*([^}]*)\}/i);
+        const esc = (v) => v.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        const label = [title, artist].filter(Boolean).map(esc).join(" / ");
+        document.getElementById("printFooterStyle").textContent =
+          `@page { @bottom-right { content: "${label}　" counter(page) " / " counter(pages); font-size: 7pt; color: #999; } }`;
+      }
+
       function renderChordPro() {
         const text = editor.value;
         const ctx = makeContext(text);
@@ -558,6 +574,7 @@
         });
 
         if (inTab) target.appendChild(el("div", "tab", tabBuf.join("\n")));
+        updatePrintFooter();
       }
 
       document.getElementById("up").onclick = () => {
