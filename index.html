@@ -226,7 +226,48 @@
         #preview {
           padding: 0;
           overflow: visible;
+          font-size: 9pt;
+          line-height: 1.2;
         }
+        #preview.two-col {
+          column-count: 2;
+          column-gap: 10mm;
+        }
+        .chord-line {
+          margin-bottom: 3px;
+          min-height: 0;
+          break-inside: avoid;
+        }
+        .chord-line.blank {
+          height: 0.5em;
+          margin-bottom: 0;
+        }
+        .chord {
+          font-size: 8pt;
+          min-height: 1.1em;
+        }
+        .lyric {
+          font-size: 9.5pt;
+          min-height: 1.1em;
+        }
+        .song-title {
+          font-size: 14pt;
+        }
+        .song-subtitle,
+        .comment {
+          font-size: 8pt;
+        }
+        .comment {
+          margin: 2px 0;
+          padding: 1px 6px;
+        }
+        .key-line {
+          margin: 3px 0;
+        }
+      }
+      @page {
+        size: A4;
+        margin: 10mm;
       }
     </style>
   </head>
@@ -277,6 +318,11 @@
               指定なし</label
             >
             <label><input type="radio" name="acc" value="flat" /> ♭</label>
+          </div>
+          <div class="group">
+            <label
+              ><input type="checkbox" id="twoCol" /> 印刷を2段組にする</label
+            >
           </div>
         </div>
         <div id="preview"></div>
@@ -490,6 +536,7 @@
 
           // 歌詞＋コード行
           const lineDiv = el("div", "chord-line");
+          if (t === "") lineDiv.classList.add("blank");
           const parts = line.split(/(\[[^\]]+\])/g);
           let currentChord = "";
           parts.forEach((part) => {
@@ -528,6 +575,9 @@
       }
 
       editor.addEventListener("input", renderChordPro);
+      document.getElementById("twoCol").addEventListener("change", (e) => {
+        preview.classList.toggle("two-col", e.target.checked);
+      });
       document
         .querySelectorAll('input[name="acc"]')
         .forEach((r) => r.addEventListener("change", renderChordPro));
